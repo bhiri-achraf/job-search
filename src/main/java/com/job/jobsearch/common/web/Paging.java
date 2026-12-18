@@ -28,7 +28,8 @@ public final class Paging {
             String field = sortable.get(parts[0].trim());
             if (field != null) {
                 boolean desc = parts.length > 1 && parts[1].trim().equalsIgnoreCase("desc");
-                order = Sort.by(desc ? Sort.Direction.DESC : Sort.Direction.ASC, field);
+                // nullsLast: "salary not specified" never comes first, whatever the direction
+                order = Sort.by(new Sort.Order(desc ? Sort.Direction.DESC : Sort.Direction.ASC, field).nullsLast());
             }
         }
         // id last: rows with the same value keep the same order from one page to the next

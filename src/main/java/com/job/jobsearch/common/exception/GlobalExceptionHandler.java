@@ -46,7 +46,10 @@ public class GlobalExceptionHandler {
     public ProblemDetail invalid(MethodArgumentNotValidException e) {
         Map<String, String> errors = new LinkedHashMap<>();
         e.getBindingResult().getFieldErrors()
-                .forEach(f -> errors.putIfAbsent(f.getField(), f.getDefaultMessage()));
+                .forEach(f -> errors.putIfAbsent(f.getField(),
+                        // a value that could not be converted ("MOON" for an enum, "abc" for a number):
+                        // the default message names Java classes, so replace it
+                        "typeMismatch".equals(f.getCode()) ? "has an invalid value" : f.getDefaultMessage()));
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed");
         problem.setProperty("errors", errors);
         return problem;

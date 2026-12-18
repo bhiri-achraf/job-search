@@ -71,18 +71,18 @@ public class JobService {
     @Transactional
     public JobResponse publish(Long userId, Long jobId) {
         JobEntity job = findMineOrThrow(userId, jobId);
-        if(job.getStatus() != JobStatus.DRAFT){
+        if (job.getStatus() != JobStatus.DRAFT) {
             throw new ConflictException("Only a draft can be published");
         }
         if (!job.getCompany().isVerified()) {
             throw new ConflictException("Your company must be verified by an admin before publishing jobs");
         }
-        if(job.getClosesAt() != null && job.getClosesAt().isBefore(Instant.now())){
+        if (job.getClosesAt() != null && job.getClosesAt().isBefore(Instant.now())) {
             throw new ConflictException("The application deadline has already passed");
         }
         job.setStatus(JobStatus.PUBLISHED);
         job.setPublishedAt(Instant.now());
-        return JobResponse.from(job,jobSkillRepository.findByJobIdOrderBySkillNameAsc(job.getId()));
+        return JobResponse.from(job, jobSkillRepository.findByJobIdOrderBySkillNameAsc(job.getId()));
     }
 
     @Transactional
