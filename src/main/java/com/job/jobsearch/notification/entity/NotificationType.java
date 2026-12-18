@@ -1,0 +1,7 @@
+package com.job.jobsearch.notification.entity;
+
+public enum NotificationType {
+    APPLICATION_RECEIVED, APPLICATION_STATUS_CHANGED,
+    ASSESSMENT_ASSIGNED, ASSESSMENT_SUBMITTED,
+    INTERVIEW_SCHEDULED, INTERVIEW_CANCELLED
+}

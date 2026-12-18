@@ -1,0 +1,427 @@
+// Recruit: job board + hiring pipeline (candidates, employers, assessments, interviews, AI scoring)
+// Paste into https://dbdiagram.io/d to see the diagram.
+// Same rules as drive / erp:
+//   - ids are bigint identity (not uuid), dates are timestamptz
+//   - enums are varchar + CHECK, mapped with @Enumerated(EnumType.STRING), values in UPPER_CASE
+//   - the SQL in GUIDE.md (Flyway V1..V14) is the source of truth, this file is the picture
+
+// ---------------------------------------------------------------- enums (stored as varchar + CHECK)
+
+Enum user_role {
+  CANDIDATE
+  EMPLOYER
+  ADMIN
+}
+Enum member_role {
+  OWNER
+  RECRUITER
+}
+Enum company_size {
+  "1-10"
+  "11-50"
+  "51-200"
+  "201-1000"
+  "1000+"
+}
+Enum work_mode {
+  ONSITE
+  HYBRID
+  REMOTE
+}
+Enum contract_type {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+}
+Enum experience_level {
+  JUNIOR
+  MID
+  SENIOR
+  LEAD
+}
+Enum job_status {
+  DRAFT
+  PUBLISHED
+  CLOSED
+  ARCHIVED
+}
+Enum application_status {
+  SUBMITTED
+  SHORTLISTED
+  ASSESSMENT
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+Enum ai_status {
+  PENDING
+  DONE
+  FAILED
+  SKIPPED
+}
+Enum question_type {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TEXT
+  CODING
+}
+Enum attempt_status {
+  IN_PROGRESS
+  SUBMITTED
+  GRADED
+  EXPIRED
+}
+Enum interview_mode {
+  VIDEO
+  PHONE
+  ONSITE
+}
+Enum meeting_provider {
+  GOOGLE_MEET
+  ZOOM
+  TEAMS
+  OTHER
+}
+Enum interview_status {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+Enum notification_type {
+  APPLICATION_RECEIVED
+  APPLICATION_STATUS_CHANGED
+  ASSESSMENT_ASSIGNED
+  ASSESSMENT_SUBMITTED
+  INTERVIEW_SCHEDULED
+  INTERVIEW_CANCELLED
+}
+
+// ---------------------------------------------------------------- accounts
+
+Table users {
+  id bigint [pk, increment]
+  email varchar(255) [not null, unique, note: 'CHECK lower-case']
+  password_hash varchar(255) [not null]
+  role user_role [not null, default: 'CANDIDATE']
+  active boolean [not null, default: true, note: 'admin can block']
+  last_login_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+  Note: 'Login only. Profile data lives in candidate_profile or company, not here.'
+}
+
+Table refresh_token {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  token_hash varchar(64) [not null, unique, note: 'SHA-256, never the raw token']
+  expires_at timestamptz [not null]
+  revoked_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table stored_file {
+  id bigint [pk, increment]
+  owner_id bigint [not null, ref: > users.id]
+  storage_key varchar(255) [not null, unique, note: 'random name on disk']
+  original_name varchar(255) [not null]
+  content_type varchar(100) [not null]
+  size_bytes bigint [not null]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Every upload (CV, photo, logo). Same idea as drive stored_object.'
+}
+
+// ---------------------------------------------------------------- employer side
+
+Table company {
+  id bigint [pk, increment]
+  name varchar(150) [not null]
+  slug varchar(160) [not null, unique, note: 'acme-corp, used in public URLs']
+  industry varchar(100)
+  size_range company_size
+  website varchar(255)
+  address varchar(255)
+  about text
+  logo_file_id bigint [ref: > stored_file.id]
+  verified boolean [not null, default: false, note: 'set by ADMIN']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+}
+
+Table company_member {
+  user_id bigint [pk, ref: - users.id, note: 'PK = one company per employer']
+  company_id bigint [not null, ref: > company.id]
+  member_role member_role [not null, default: 'RECRUITER']
+  job_title varchar(100)
+  joined_at timestamptz [not null, default: `now()`]
+}
+
+// ---------------------------------------------------------------- candidate side
+
+Table candidate_profile {
+  user_id bigint [pk, ref: - users.id, note: 'PK is the FK: @MapsId']
+  full_name varchar(150) [not null]
+  headline varchar(200)
+  birthdate date
+  location varchar(150)
+  phone varchar(30)
+  bio text
+  photo_file_id bigint [ref: > stored_file.id]
+  open_to_work boolean [not null, default: true]
+  updated_at timestamptz
+}
+
+Table education {
+  id bigint [pk, increment]
+  candidate_id bigint [not null, ref: > candidate_profile.user_id]
+  degree varchar(150) [not null]
+  field_of_study varchar(150)
+  institution varchar(150) [not null]
+  start_date date
+  end_date date [note: 'null = still studying, CHECK >= start_date']
+}
+
+Table experience {
+  id bigint [pk, increment]
+  candidate_id bigint [not null, ref: > candidate_profile.user_id]
+  job_title varchar(150) [not null]
+  company_name varchar(150) [not null]
+  start_date date [not null]
+  end_date date [note: 'null = current job']
+  description text
+}
+
+Table certification {
+  id bigint [pk, increment]
+  candidate_id bigint [not null, ref: > candidate_profile.user_id]
+  name varchar(150) [not null]
+  issuer varchar(150) [not null]
+  issue_date date
+  expiration_date date
+  credential_url varchar(255)
+}
+
+Table skill {
+  id bigint [pk, increment]
+  name varchar(60) [not null, unique, note: 'lower-case, trimmed']
+}
+
+Table candidate_skill {
+  candidate_id bigint [ref: > candidate_profile.user_id]
+  skill_id bigint [ref: > skill.id]
+  level smallint [not null, default: 3, note: '1..5']
+  indexes { (candidate_id, skill_id) [pk] }
+}
+
+Table cv_document {
+  id bigint [pk, increment]
+  candidate_id bigint [not null, ref: > candidate_profile.user_id]
+  file_id bigint [not null, unique, ref: - stored_file.id]
+  label varchar(100) [not null, note: '"CV English"']
+  is_default boolean [not null, default: false, note: 'unique where true, per candidate']
+  extracted_text text [note: 'PDFBox output, input of the AI scoring']
+  created_at timestamptz [not null, default: `now()`]
+}
+
+// ---------------------------------------------------------------- jobs
+
+Table job_category {
+  id bigint [pk, increment]
+  name varchar(100) [not null, unique]
+  slug varchar(110) [not null, unique]
+}
+
+Table job {
+  id bigint [pk, increment]
+  company_id bigint [not null, ref: > company.id]
+  created_by bigint [ref: > users.id]
+  category_id bigint [ref: > job_category.id]
+  assessment_id bigint [ref: > assessment.id, note: 'optional test for this job']
+  title varchar(200) [not null]
+  description text [not null]
+  location varchar(150)
+  work_mode work_mode [not null, default: 'ONSITE']
+  contract_type contract_type [not null]
+  experience_level experience_level
+  salary_min int
+  salary_max int [note: 'CHECK >= salary_min']
+  currency char(3) [not null, default: 'TND']
+  status job_status [not null, default: 'DRAFT']
+  published_at timestamptz [note: 'required once not DRAFT']
+  closes_at timestamptz [note: 'apply deadline']
+  lock_version int [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+  indexes {
+    (status, published_at) [note: 'public list, newest first']
+    (company_id, status)
+    category_id
+  }
+}
+
+Table job_skill {
+  job_id bigint [ref: > job.id]
+  skill_id bigint [ref: > skill.id]
+  required boolean [not null, default: true, note: 'false = nice to have']
+  indexes { (job_id, skill_id) [pk] }
+}
+
+Table saved_job {
+  candidate_id bigint [ref: > candidate_profile.user_id]
+  job_id bigint [ref: > job.id]
+  created_at timestamptz [not null, default: `now()`]
+  indexes { (candidate_id, job_id) [pk] }
+}
+
+// ---------------------------------------------------------------- applications (the pipeline)
+
+Table application {
+  id bigint [pk, increment]
+  job_id bigint [not null, ref: > job.id, note: 'RESTRICT: a job with applications is archived, not deleted']
+  candidate_id bigint [not null, ref: > candidate_profile.user_id]
+  cv_file_id bigint [not null, ref: > stored_file.id, note: 'snapshot of the CV sent']
+  cover_letter text
+  status application_status [not null, default: 'SUBMITTED']
+  ai_status ai_status [not null, default: 'PENDING']
+  ai_score numeric(5,2) [note: '0..100']
+  ai_breakdown jsonb
+  ai_scored_at timestamptz
+  lock_version int [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+  indexes {
+    (job_id, candidate_id) [unique, note: 'apply once per job']
+    (candidate_id, created_at)
+    (job_id, status, ai_score)
+  }
+}
+
+Table application_status_history {
+  id bigint [pk, increment]
+  application_id bigint [not null, ref: > application.id]
+  from_status application_status
+  to_status application_status [not null]
+  changed_by bigint [ref: > users.id]
+  note text [note: 'reason, visible to the candidate']
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Insert-only timeline'
+}
+
+Table application_note {
+  id bigint [pk, increment]
+  application_id bigint [not null, ref: > application.id]
+  author_id bigint [ref: > users.id]
+  body text [not null]
+  created_at timestamptz [not null, default: `now()`]
+  Note: 'Private to the recruiters'
+}
+
+// ---------------------------------------------------------------- assessments ("tests")
+
+Table assessment {
+  id bigint [pk, increment]
+  company_id bigint [not null, ref: > company.id]
+  created_by bigint [ref: > users.id]
+  title varchar(200) [not null]
+  instructions text
+  duration_minutes int [not null, note: '5..480']
+  pass_percent numeric(5,2) [not null, default: 50]
+  archived boolean [not null, default: false]
+  lock_version int [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+}
+
+Table assessment_question {
+  id bigint [pk, increment]
+  assessment_id bigint [not null, ref: > assessment.id]
+  position int [not null]
+  type question_type [not null]
+  prompt text [not null]
+  points numeric(6,2) [not null, default: 1]
+  code_language varchar(30) [note: 'CODING only']
+  starter_code text [note: 'CODING only']
+  indexes { (assessment_id, position) [unique] }
+}
+
+Table question_option {
+  id bigint [pk, increment]
+  question_id bigint [not null, ref: > assessment_question.id]
+  position int [not null]
+  label varchar(500) [not null]
+  is_correct boolean [not null, default: false, note: 'never sent to the candidate']
+  indexes { (question_id, position) [unique] }
+}
+
+Table assessment_attempt {
+  id bigint [pk, increment]
+  application_id bigint [not null, unique, ref: - application.id]
+  assessment_id bigint [not null, ref: > assessment.id]
+  status attempt_status [not null, default: 'IN_PROGRESS']
+  started_at timestamptz [not null, default: `now()`]
+  deadline_at timestamptz [not null, note: 'server-side timer']
+  submitted_at timestamptz
+  max_score numeric(7,2) [not null]
+  auto_score numeric(7,2)
+  manual_score numeric(7,2)
+  total_score numeric(7,2)
+  passed boolean
+  graded_by bigint [ref: > users.id]
+  graded_at timestamptz
+  lock_version int [not null, default: 0]
+}
+
+Table attempt_answer {
+  id bigint [pk, increment]
+  attempt_id bigint [not null, ref: > assessment_attempt.id]
+  question_id bigint [not null, ref: > assessment_question.id]
+  text_answer text [note: 'TEXT / CODING']
+  points_awarded numeric(6,2)
+  answered_at timestamptz [not null, default: `now()`]
+  indexes { (attempt_id, question_id) [unique] }
+}
+
+Table attempt_answer_option {
+  answer_id bigint [ref: > attempt_answer.id]
+  option_id bigint [ref: > question_option.id]
+  indexes { (answer_id, option_id) [pk] }
+}
+
+// ---------------------------------------------------------------- interviews + notifications
+
+Table interview {
+  id bigint [pk, increment]
+  application_id bigint [not null, ref: > application.id]
+  scheduled_by bigint [ref: > users.id]
+  interviewer_id bigint [ref: > users.id]
+  scheduled_at timestamptz [not null]
+  duration_minutes int [not null, default: 45]
+  mode interview_mode [not null]
+  provider meeting_provider [note: 'required when VIDEO']
+  meeting_url varchar(500) [note: 'required when VIDEO']
+  location varchar(255) [note: 'required when ONSITE']
+  external_event_id varchar(255) [note: 'Google Calendar / Zoom id, later']
+  status interview_status [not null, default: 'SCHEDULED']
+  feedback text
+  rating smallint [note: '1..5, only when COMPLETED']
+  lock_version int [not null, default: 0]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz
+  indexes {
+    application_id
+    (interviewer_id, scheduled_at)
+  }
+}
+
+Table notification {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > users.id]
+  type notification_type [not null]
+  title varchar(200) [not null]
+  link varchar(255) [note: 'front-end path']
+  read_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+}
