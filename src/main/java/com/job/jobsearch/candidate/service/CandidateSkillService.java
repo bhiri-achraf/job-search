@@ -7,8 +7,7 @@ import com.job.jobsearch.candidate.entity.CandidateProfileEntity;
 import com.job.jobsearch.candidate.entity.CandidateSkillEntity;
 import com.job.jobsearch.candidate.repository.CandidateProfileRepository;
 import com.job.jobsearch.candidate.repository.CandidateSkillRepository;
-import com.job.jobsearch.skill.repository.SkillRepository;
-import com.job.jobsearch.skill.entity.SkillEntity;
+import com.job.jobsearch.skill.service.SkillService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +21,7 @@ public class CandidateSkillService {
 
     private final CandidateSkillRepository candidateSkillRepository;
     private final CandidateProfileRepository candidateProfileRepository;
-    private final SkillRepository skillRepository;
+    private final SkillService skillService;
 
     public List<CandidateSkillResponse> findMine(Long userId) {
         return candidateSkillRepository.findByCandidateUserIdOrderBySkillNameAsc(userId)
@@ -37,7 +36,7 @@ public class CandidateSkillService {
         // 1. clean the names and merge duplicates ("Java" and "java " -> one "java", highest level kept)
         Map<String, Short> wanted = new LinkedHashMap<>();
         for (CandidateSkillItem item : request.skills()) {
-            String name = item.name().trim().toLowerCase(Locale.ROOT);
+            String name  = skillService.normalize(item.name());
             wanted.merge(name, item.level(), (a, b) -> (short) Math.max(a, b));
         }
 
@@ -50,7 +49,7 @@ public class CandidateSkillService {
         for (Map.Entry<String, Short> entry : wanted.entrySet()) {
             CandidateSkillEntity link = new CandidateSkillEntity();
             link.setCandidate(me);                       // @MapsId("candidateId") fills id.candidateId
-            link.setSkill(findOrCreate(entry.getKey())); // @MapsId("skillId") fills id.skillId
+            link.setSkill(skillService.findOrCreate(entry.getKey())); // @MapsId("skillId") fills id.skillId
             link.setLevel(entry.getValue());
             links.add(link);
         }
@@ -61,13 +60,6 @@ public class CandidateSkillService {
                 .toList();
     }
 
-    private SkillEntity findOrCreate(String name) {
-        return skillRepository.findByName(name)
-                .orElseGet(() -> {
-                    SkillEntity skill = new SkillEntity();
-                    skill.setName(name);
-                    return skillRepository.save(skill);
-                });
-    }
+
 
 }

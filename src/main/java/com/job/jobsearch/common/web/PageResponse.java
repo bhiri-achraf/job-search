@@ -7,7 +7,7 @@ import java.util.List;
 public record PageResponse<T>(
         List<T> items,
         int page,
-        int siz,
+        int size,
         long totalItems
         ,int totalPages
 ) {
@@ -16,7 +16,7 @@ public record PageResponse<T>(
                 page.getContent(),
                  page.getNumber(),
                 page.getSize(),
-                page.getNumberOfElements(),
+                page.getTotalElements(),
                 page.getTotalPages()
 
         );
