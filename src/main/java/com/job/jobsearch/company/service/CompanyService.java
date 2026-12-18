@@ -1,10 +1,13 @@
 package com.job.jobsearch.company.service;
 
 import com.job.jobsearch.common.exception.BadRequestException;
+import com.job.jobsearch.common.exception.NotFoundException;
 import com.job.jobsearch.company.dto.CompanyRequest;
 import com.job.jobsearch.company.dto.CompanyResponse;
+import com.job.jobsearch.company.dto.PublicCompanyResponse;
 import com.job.jobsearch.company.entity.CompanyEntity;
 import com.job.jobsearch.company.entity.CompanyMemberEntity;
+import com.job.jobsearch.company.repository.CompanyRepository;
 import com.job.jobsearch.storage.entity.StoredFileEntity;
 import com.job.jobsearch.storage.service.StoredFileService;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class CompanyService {
     private static final long MAX_LOGO_SIZE = 2 * 1024 * 1024;
     private final CompanyAccess companyAccess;
+    private final CompanyRepository companyRepository;
 
     private final StoredFileService storedFileService;
 
@@ -27,6 +31,21 @@ public class CompanyService {
         CompanyMemberEntity member = companyAccess.membershipOf(userId);
         return CompanyResponse.from(member.getCompany(),member.getMemberRole());
     }
+
+    public PublicCompanyResponse getPublic(String slug) {
+        CompanyEntity company = companyRepository.findBySlugAndVerifiedTrue(slug)
+                .orElseThrow(() -> new NotFoundException("Company not found"));
+        return PublicCompanyResponse.from(company);
+    }
+    public StoredFileService.FileDownload getPublicLogo(String slug) {
+        CompanyEntity company = companyRepository.findBySlugAndVerifiedTrue(slug)
+                .orElseThrow(() -> new NotFoundException("Company not found"));
+        if (company.getLogoFile() == null) {
+            throw new NotFoundException("This company has no logo");
+        }
+        return storedFileService.open(company.getLogoFile());   // reads key + type INSIDE the transaction
+    }
+
 
 
 
@@ -67,6 +86,7 @@ public class CompanyService {
         }
         return CompanyResponse.from(company, member.getMemberRole());
     }
+
 
     // PNG, JPEG and WebP each start with fixed "magic bytes"
     private static String detectImageType(byte[] b) {

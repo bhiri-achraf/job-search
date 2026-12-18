@@ -12,6 +12,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Paths;
 
 @Service
@@ -20,6 +21,8 @@ public class StoredFileService {
     private  final StorageService storageService;
     private final StoredFileRepository storedFileRepository;
     private  final UserRepository userRepository;
+    public record FileDownload(InputStream stream, String contentType, long size) {}
+
 
     public static byte[] readBytes(MultipartFile file) {
         try {
@@ -68,5 +71,10 @@ public class StoredFileService {
         if (name == null || name.isBlank()) return "file";
         String base = Paths.get(name.replace('\\', '/')).getFileName().toString();
         return base.length() > 255 ? base.substring(base.length() - 255) : base;
+    }
+
+
+    public FileDownload open(StoredFileEntity file) {
+        return new FileDownload(storageService.open(file.getStorageKey()), file.getContentType(), file.getSizeBytes());
     }
 }
