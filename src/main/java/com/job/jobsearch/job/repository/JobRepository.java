@@ -18,4 +18,6 @@ public interface JobRepository extends JpaRepository<JobEntity, Long> , JpaSpeci
     @Override
     @EntityGraph(attributePaths = {"company", "category"})
     Page<JobEntity> findAll(Specification<JobEntity> spec, Pageable pageable);
+    boolean existsByIdAndCompanyId(Long id, Long companyId);
+
 }

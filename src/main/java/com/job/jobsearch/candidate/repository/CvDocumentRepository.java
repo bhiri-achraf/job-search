@@ -16,4 +16,5 @@ public interface CvDocumentRepository extends JpaRepository<CvDocumentEntity,Lon
     @Modifying
     @Query("update CvDocumentEntity cv set cv.defaultCv = false where cv.candidate.userId = :userId")
     void clearDefault(Long userId);
+    Optional<CvDocumentEntity> findByCandidateUserIdAndDefaultCvTrue(Long userId);
 }

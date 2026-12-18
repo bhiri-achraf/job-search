@@ -18,11 +18,11 @@ import java.nio.file.Paths;
 @Service
 @RequiredArgsConstructor
 public class StoredFileService {
+
     private  final StorageService storageService;
     private final StoredFileRepository storedFileRepository;
     private  final UserRepository userRepository;
-    public record FileDownload(InputStream stream, String contentType, long size) {}
-
+    public record FileDownload(InputStream stream, String contentType, long size, String fileName) {}
 
     public static byte[] readBytes(MultipartFile file) {
         try {
@@ -75,6 +75,7 @@ public class StoredFileService {
 
 
     public FileDownload open(StoredFileEntity file) {
-        return new FileDownload(storageService.open(file.getStorageKey()), file.getContentType(), file.getSizeBytes());
+        return new FileDownload(storageService.open(file.getStorageKey()), file.getContentType(),
+                file.getSizeBytes(), file.getOriginalName());
     }
 }
