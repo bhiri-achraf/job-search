@@ -20,7 +20,8 @@ public record JobRequest(
         @PositiveOrZero Integer salaryMin,
         @PositiveOrZero Integer salaryMax,
         @Pattern(regexp = "^[A-Z]{3}$", message = "must be a 3-letter code like TND or EUR") String currency,
-        @Future Instant closesAt,                             // optional deadline to apply
+        @Future Instant closesAt,
+        Long assessmentId,                                    // optional test (one of my company's), checked in the service                             // optional deadline to apply
         @NotNull @Size(max = 30) List<@Valid JobSkillItem> skills
 ) {
     @AssertTrue(message = "salaryMax must be greater than or equal to salaryMin")

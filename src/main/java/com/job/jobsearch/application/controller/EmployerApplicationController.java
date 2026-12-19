@@ -1,10 +1,12 @@
 package com.job.jobsearch.application.controller;
 
 import com.job.jobsearch.application.dto.ChangeStatusRequest;
+import com.job.jobsearch.application.dto.EmployerApplicationDetailResponse;
 import com.job.jobsearch.application.dto.EmployerApplicationResponse;
 import com.job.jobsearch.application.dto.NoteRequest;
 import com.job.jobsearch.application.dto.NoteResponse;
 import com.job.jobsearch.application.entity.ApplicationStatus;
+import com.job.jobsearch.application.service.ApplicationDetailService;
 import com.job.jobsearch.application.service.ApplicationNoteService;
 import com.job.jobsearch.application.service.ApplicationService;
 import com.job.jobsearch.auth.security.CurrentUserId;
@@ -23,6 +25,13 @@ import java.util.List;
 public class EmployerApplicationController {
     private final ApplicationService applicationService;
     private final ApplicationNoteService applicationNoteService;
+    private final ApplicationDetailService applicationDetailService;
+
+    // one application: candidate profile, AI breakdown, timeline, notes, test, interviews
+    @GetMapping("/api/applications/{id}")
+    public EmployerApplicationDetailResponse get(@CurrentUserId Long userId, @PathVariable Long id) {
+        return applicationDetailService.forRecruiter(userId, id);
+    }
 
     @GetMapping("/api/me/jobs/{jobId}/applications")
     public PageResponse<EmployerApplicationResponse> findForJob(

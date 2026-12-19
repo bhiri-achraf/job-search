@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;
 
-public interface CompanyRepository extends JpaRepository<CompanyEntity, Long> {
+public interface CompanyRepository extends JpaRepository<CompanyEntity, Long>, org.springframework.data.jpa.repository.JpaSpecificationExecutor<CompanyEntity> {
 
     Optional<CompanyEntity> findByName(String name);
 

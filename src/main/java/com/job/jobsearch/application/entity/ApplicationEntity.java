@@ -55,6 +55,10 @@ public class ApplicationEntity extends BaseUpdatedAtEntity {
 
     private Instant aiScoredAt;
 
+    // tries of the AI worker: FAILED after 3
+    @Column(nullable = false)
+    private short aiAttempts;
+
     @Version
     @Column(nullable = false)
     private int lockVersion;

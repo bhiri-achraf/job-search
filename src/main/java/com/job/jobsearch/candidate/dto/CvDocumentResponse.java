@@ -11,6 +11,7 @@ public record CvDocumentResponse(
         String contentType,
         long sizeBytes,
         boolean isDefault,
+        String fileUrl,        // "/api/files/12": the download, the owner may always read it
         Instant createdAt
 ) {
     public static CvDocumentResponse from(CvDocumentEntity cv) {
@@ -21,6 +22,7 @@ public record CvDocumentResponse(
                 cv.getFile().getContentType(),
                 cv.getFile().getSizeBytes(),
                 cv.isDefaultCv(),          // the entity field is defaultCv (column is_default)
+                "/api/files/" + cv.getFile().getId(),
                 cv.getCreatedAt()
         );
     }

@@ -2,6 +2,7 @@ package com.job.jobsearch.company.controller;
 
 import com.job.jobsearch.auth.security.CurrentUserId;
 import com.job.jobsearch.company.dto.CompanyLogoRequest;
+import com.job.jobsearch.company.dto.CompanyMemberResponse;
 import com.job.jobsearch.company.dto.CompanyRequest;
 import com.job.jobsearch.company.dto.CompanyResponse;
 import com.job.jobsearch.company.service.CompanyService;
@@ -27,6 +28,12 @@ public class MyCompanyController {
     public CompanyResponse update(@CurrentUserId Long userId,@Valid @RequestBody CompanyRequest companyRequest) {
         return companyService.update(userId, companyRequest);
     }
+    // the team: to pick an interviewer
+    @GetMapping("/members")
+    public java.util.List<CompanyMemberResponse> members(@CurrentUserId Long userId) {
+        return companyService.members(userId);
+    }
+
     @PostMapping(value = "/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public CompanyResponse uploadLogo(@CurrentUserId Long userId,
                                       @Valid @ModelAttribute CompanyLogoRequest request) {

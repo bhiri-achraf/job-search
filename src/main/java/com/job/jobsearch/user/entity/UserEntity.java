@@ -30,4 +30,8 @@ public class UserEntity extends BaseUpdatedAtEntity {
     private boolean active = true;
 
     private Instant lastLoginAt;
+
+    // a public demo account (its password is shown on the login page): read-only, see SecurityConfig
+    @Column(nullable = false)
+    private boolean demo = false;
 }

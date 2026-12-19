@@ -6,9 +6,7 @@ import com.job.jobsearch.application.dto.ChangeStatusRequest;
 import com.job.jobsearch.application.dto.EmployerApplicationResponse;
 import com.job.jobsearch.application.entity.ApplicationEntity;
 import com.job.jobsearch.application.entity.ApplicationStatus;
-import com.job.jobsearch.application.entity.ApplicationStatusHistoryEntity;
 import com.job.jobsearch.application.repository.ApplicationRepository;
-import com.job.jobsearch.application.repository.ApplicationStatusHistoryRepository;
 import com.job.jobsearch.candidate.entity.CvDocumentEntity;
 import com.job.jobsearch.candidate.repository.CandidateProfileRepository;
 import com.job.jobsearch.candidate.repository.CvDocumentRepository;
@@ -21,7 +19,8 @@ import com.job.jobsearch.company.service.CompanyAccess;
 import com.job.jobsearch.job.entity.JobEntity;
 import com.job.jobsearch.job.repository.JobRepository;
 import com.job.jobsearch.job.repository.JobSpecs;
-import com.job.jobsearch.user.repository.UserRepository;
+import com.job.jobsearch.notification.entity.NotificationType;
+import com.job.jobsearch.notification.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -43,11 +42,11 @@ public class ApplicationService {
 
     private final CompanyAccess companyAccess;
     private final ApplicationRepository applicationRepository;
-    private final ApplicationStatusHistoryRepository applicationStatusHistoryRepository;
+    private final ApplicationStatusService statusService;
+    private final NotificationService notificationService;
     private final JobRepository jobRepository;
     private final CvDocumentRepository cvDocumentRepository;
     private final CandidateProfileRepository candidateProfileRepository;
-    private final UserRepository userRepository;
 
     // GET /api/me/jobs/{jobId}/applications?status=SUBMITTED&sort=aiScore,desc&page=0&size=20
     public PageResponse<EmployerApplicationResponse> findForJob(Long userId, Long jobId, ApplicationStatus status,
@@ -92,7 +91,12 @@ public class ApplicationService {
         applicationRepository.save(application);           // status SUBMITTED, aiStatus PENDING (defaults)
 
         // 5. first line of its history: null → SUBMITTED
-        recordStatus(application, null, ApplicationStatus.SUBMITTED, userId, null);
+        statusService.record(application, null, ApplicationStatus.SUBMITTED, userId, null);
+
+        // 6. tell the recruiters (GUIDE A3 rule 4)
+        notificationService.notifyCompany(job.getCompany().getId(), NotificationType.APPLICATION_RECEIVED,
+                application.getCandidate().getFullName() + " applied to " + job.getTitle(),
+                "/employer/applications/" + application.getId());
 
         return ApplicationResponse.from(application);
 
@@ -119,7 +123,10 @@ public class ApplicationService {
         }
 
         application.setStatus(ApplicationStatus.WITHDRAWN);         // dirty checking, no save()
-        recordStatus(application, from, ApplicationStatus.WITHDRAWN, userId, null);
+        statusService.record(application, from, ApplicationStatus.WITHDRAWN, userId, null);
+        notificationService.notifyCompany(application.getJob().getCompany().getId(), NotificationType.APPLICATION_STATUS_CHANGED,
+                application.getCandidate().getFullName() + " withdrew from " + application.getJob().getTitle(),
+                "/employer/applications/" + application.getId());
         return ApplicationResponse.from(application);
     }
 
@@ -156,28 +163,15 @@ public class ApplicationService {
             throw new ConflictException("Cannot move an application from " + from + " to " + to);
         }
 
-        // 4. ASSESSMENT needs a test on the job: assessments don't exist yet (stage 7)
-        if (to == ApplicationStatus.ASSESSMENT) {
+        // 4. ASSESSMENT needs a test on the job
+        if (to == ApplicationStatus.ASSESSMENT && application.getJob().getAssessment() == null) {
             throw new ConflictException("This job has no assessment");
         }
 
         // 5. change + history, same transaction: both are saved, or neither
-        application.setStatus(to);                                        // dirty checking, no save()
-        recordStatus(application, from, to, userId, trimOrNull(request.note()));
+        statusService.move(application, to, userId, trimOrNull(request.note()));   // + notification to the candidate
 
         return EmployerApplicationResponse.from(application);
-    }
-
-    // every status change goes through here, so the history is never forgotten
-    private void recordStatus(ApplicationEntity application, ApplicationStatus from, ApplicationStatus to,
-                              Long changedBy, String note) {
-        ApplicationStatusHistoryEntity row = new ApplicationStatusHistoryEntity();
-        row.setApplication(application);
-        row.setFromStatus(from);
-        row.setToStatus(to);
-        row.setChangedBy(userRepository.getReferenceById(changedBy));
-        row.setNote(note);
-        applicationStatusHistoryRepository.save(row);
     }
 
     private static String trimOrNull(String value) {

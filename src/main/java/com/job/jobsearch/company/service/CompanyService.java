@@ -2,11 +2,13 @@ package com.job.jobsearch.company.service;
 
 import com.job.jobsearch.common.exception.BadRequestException;
 import com.job.jobsearch.common.exception.NotFoundException;
+import com.job.jobsearch.company.dto.CompanyMemberResponse;
 import com.job.jobsearch.company.dto.CompanyRequest;
 import com.job.jobsearch.company.dto.CompanyResponse;
 import com.job.jobsearch.company.dto.PublicCompanyResponse;
 import com.job.jobsearch.company.entity.CompanyEntity;
 import com.job.jobsearch.company.entity.CompanyMemberEntity;
+import com.job.jobsearch.company.repository.CompanyMemberRepository;
 import com.job.jobsearch.company.repository.CompanyRepository;
 import com.job.jobsearch.storage.entity.StoredFileEntity;
 import com.job.jobsearch.storage.service.StoredFileService;
@@ -24,8 +26,14 @@ public class CompanyService {
     private static final long MAX_LOGO_SIZE = 2 * 1024 * 1024;
     private final CompanyAccess companyAccess;
     private final CompanyRepository companyRepository;
+    private final CompanyMemberRepository companyMemberRepository;
 
     private final StoredFileService storedFileService;
+
+    public java.util.List<CompanyMemberResponse> members(Long userId) {
+        Long companyId = companyAccess.membershipOf(userId).getCompany().getId();
+        return companyMemberRepository.findByCompanyId(companyId).stream().map(CompanyMemberResponse::from).toList();
+    }
 
     public CompanyResponse getMine(Long userId){
         CompanyMemberEntity member = companyAccess.membershipOf(userId);

@@ -99,6 +99,12 @@
 			<artifactId>pdfbox</artifactId>
 			<version>3.0.5</version>
 		</dependency>
+		<!-- stage 9: the Claude CV scorer, used only when ANTHROPIC_API_KEY is set (see ai/ClaudeCvScorer) -->
+		<dependency>
+			<groupId>com.anthropic</groupId>
+			<artifactId>anthropic-java</artifactId>
+			<version>3.19.0</version>
+		</dependency>
 	</dependencies>
 
 	<build>

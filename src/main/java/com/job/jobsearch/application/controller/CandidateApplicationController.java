@@ -1,8 +1,10 @@
 package com.job.jobsearch.application.controller;
 
+import com.job.jobsearch.application.dto.ApplicationDetailResponse;
 import com.job.jobsearch.application.dto.ApplicationResponse;
 import com.job.jobsearch.application.dto.ApplyRequest;
 import com.job.jobsearch.application.entity.ApplicationStatus;
+import com.job.jobsearch.application.service.ApplicationDetailService;
 import com.job.jobsearch.application.service.ApplicationService;
 import com.job.jobsearch.auth.security.CurrentUserId;
 import com.job.jobsearch.common.web.PageResponse;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @PreAuthorize("hasRole('CANDIDATE')")
 public class CandidateApplicationController {
     private final ApplicationService applicationService;
+    private final ApplicationDetailService applicationDetailService;
 
     @PostMapping("/api/jobs/{jobId}/apply")
     @ResponseStatus(HttpStatus.CREATED)
@@ -38,4 +41,9 @@ public class CandidateApplicationController {
         return applicationService.withdraw(userId, id);
     }
 
+    // one application: timeline, test, interviews
+    @GetMapping("/api/me/applications/{id}")
+    public ApplicationDetailResponse get(@CurrentUserId Long userId, @PathVariable Long id) {
+        return applicationDetailService.forCandidate(userId, id);
+    }
 }

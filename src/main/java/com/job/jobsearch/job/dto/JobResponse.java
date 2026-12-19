@@ -21,6 +21,8 @@ public record JobResponse(
         JobStatus status,
         Instant publishedAt,
         Instant closesAt,
+        Long assessmentId,
+        String assessmentTitle,
         Instant createdAt,
         Instant updatedAt,
         List<JobSkillResponse> skills
@@ -43,6 +45,8 @@ public record JobResponse(
                 job.getStatus(),
                 job.getPublishedAt(),
                 job.getClosesAt(),
+                job.getAssessment() != null ? job.getAssessment().getId() : null,
+                job.getAssessment() != null ? job.getAssessment().getTitle() : null,
                 job.getCreatedAt(),
                 job.getUpdatedAt(),
                 skills.stream().map(JobSkillResponse::from).toList()

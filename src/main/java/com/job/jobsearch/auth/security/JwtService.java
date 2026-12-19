@@ -27,6 +27,8 @@ public class JwtService {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(user.getId().toString())
                 .claim("role", user.getRole().name())
+                // public demo accounts: SecurityConfig refuses their writes when app.demo.read-only=true
+                .claim("demo", user.isDemo())
                 .issuedAt(now)
                 .expiresAt(now.plus(lifeTime))
                 .build();

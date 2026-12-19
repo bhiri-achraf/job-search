@@ -21,6 +21,7 @@ import com.job.jobsearch.job.repository.JobSkillRepository;
 import com.job.jobsearch.skill.repository.SkillRepository;
 import com.job.jobsearch.skill.service.SkillService;
 import com.job.jobsearch.user.repository.UserRepository;
+import com.job.jobsearch.assessment.service.AssessmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -49,6 +50,7 @@ public class JobService {
     private final UserRepository userRepository;
     private final CompanyAccess companyAccess;
     private final SkillService skillService;
+    private final AssessmentService assessmentService;
 
 
 
@@ -136,6 +138,8 @@ public class JobService {
             job.setCurrency(request.currency());  // null → keep the current value ("TND" for a new job)
         }
         job.setClosesAt(request.closesAt());
+        job.setAssessment(request.assessmentId() == null ? null
+                : assessmentService.usableOrThrow(job.getCompany().getId(), request.assessmentId()));
     }
     private JobCategoryEntity findCategory(Long categoryId) {
         if (categoryId == null) {

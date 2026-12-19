@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
+import java.time.Instant;
 import java.util.Locale;
 
 @Service
@@ -100,6 +101,7 @@ public class AuthService {
         if (user == null || user.getPasswordHash() == null || !passwordOk || !user.isActive()) {
             throw new UnauthorizedException("Wrong email or password");
         }
+        user.setLastLoginAt(Instant.now()); // dirty checking saves it (admin users page shows it)
         String refreshToken = sessionService.open(user, userAgent, ip);
         return new TokenResponse(jwtService.createAccessToken(user), refreshToken);
     }
