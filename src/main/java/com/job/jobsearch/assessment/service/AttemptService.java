@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -30,6 +31,10 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class AttemptService {
+
+    // An answer sent just before the deadline can arrive a little late on a slow connection.
+    // The page waits up to 10 seconds for it (MAX_WAIT in attempt.component.ts), so we do too.
+    static final Duration GRACE = Duration.ofSeconds(10);
 
     private final AssessmentAttemptRepository attemptRepository;
     private final AttemptAnswerRepository answerRepository;
@@ -80,7 +85,7 @@ public class AttemptService {
         if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
             throw new ConflictException("This test is already submitted");
         }
-        if (!Instant.now().isBefore(attempt.getDeadlineAt())) {
+        if (!Instant.now().isBefore(attempt.getDeadlineAt().plus(GRACE))) {
             throw new ConflictException("Time is up");
         }
         AssessmentQuestionEntity question = questionOf(attempt, questionId);

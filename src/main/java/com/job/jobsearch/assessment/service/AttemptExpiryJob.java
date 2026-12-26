@@ -22,7 +22,9 @@ public class AttemptExpiryJob {
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
     public void run() {
-        for (Long id : attemptRepository.findIdsByStatusAndDeadlineBefore(AttemptStatus.IN_PROGRESS, Instant.now())) {
+        // not before the last answers had time to arrive
+        Instant limit = Instant.now().minus(AttemptService.GRACE);
+        for (Long id : attemptRepository.findIdsByStatusAndDeadlineBefore(AttemptStatus.IN_PROGRESS, limit)) {
             try {
                 attemptService.expire(id);
             } catch (RuntimeException e) {
